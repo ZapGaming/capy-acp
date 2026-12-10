@@ -39,11 +39,31 @@ The mapping is the whole design:
 
 ```bash
 npm install -g capy-acp-adapter   # or: npx capy-acp-adapter
-capy-acp login                    # paste a key from Capy → Settings → API
-capy-acp doctor                   # check the key, models and config
+capy login                        # paste a key from Capy → Settings → API
 ```
 
-Node 20 or newer. No other dependencies.
+`capy login` checks the key immediately and prints every model it can run, with which ones bill to
+Capy credits:
+
+```
+MODEL              NAME               BILLED TO
+-----------------  -----------------  --------------------
+claude-sonnet-5    Claude Sonnet 5    Capy credits  (default)
+gpt-6              GPT-6              Capy credits
+
+2 models. Billing follows the connection that serves each one.
+```
+
+Then try one prompt without opening an editor:
+
+```bash
+capy run "summarise this repository in three bullets"
+```
+
+That creates a real thread and streams the reply to your terminal. Node 20 or newer, no other
+dependencies.
+
+Both `capy` and `capy-acp` are installed as the same binary, so either spelling works.
 
 ## Point a harness at it
 
@@ -62,7 +82,7 @@ Zed, `~/.config/zed/settings.json`:
 }
 ```
 
-`capy-acp print-config` prints exactly this. Any client that launches an ACP agent as a subprocess
+`capy config` prints exactly this. Any client that launches an ACP agent as a subprocess
 over stdio works the same way.
 
 ## Configuration
@@ -80,7 +100,7 @@ Environment wins over the config file, because a harness passes env when it laun
 
 The config file lives at `%APPDATA%\capy-acp\config.json` on Windows,
 `~/Library/Application Support/capy-acp/config.json` on macOS, and
-`~/.config/capy-acp/config.json` elsewhere. `capy-acp login` writes it with `0600` permissions.
+`~/.config/capy-acp/config.json` elsewhere. `capy login` writes it with `0600` permissions.
 
 ### Running on your own machine
 
@@ -89,7 +109,7 @@ your working tree. To make the agent work in the folder the editor opened, pair 
 the Capy desktop app and set its device id:
 
 ```bash
-capy-acp login --device device_01... --project proj_01...
+capy login --device device_01... --project proj_01...
 ```
 
 The adapter then creates each thread with
@@ -125,11 +145,13 @@ your disk. Threads on your computer cost no machine time; model tokens still bil
 
 | Command | Does |
 | --- | --- |
-| `capy-acp` / `capy-acp serve` | Speak ACP over stdio. This is what a harness launches. |
-| `capy-acp login [--key] [--device] [--project]` | Store a key, optionally with a device and project. |
-| `capy-acp logout` | Clear the stored key. |
-| `capy-acp doctor` | Validate the key, list models and projects. |
-| `capy-acp print-config` | Print a Zed `agent_servers` snippet. |
+| `capy` / `capy serve` | Speak ACP over stdio. This is what a harness launches. |
+| `capy login [--key] [--device] [--project]` | Store a key, verify it, and list the models it can run. |
+| `capy models [--json]` | List every model the key can use, with its billing route. |
+| `capy run "<prompt>" [--model] [--cwd]` | Run one prompt in a new thread and stream it to the terminal. |
+| `capy logout` | Clear the stored key. |
+| `capy doctor` | Validate the key, models, projects and device. |
+| `capy config` | Print a Zed `agent_servers` snippet. |
 
 ## Development
 
