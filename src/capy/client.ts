@@ -364,6 +364,7 @@ export function composeFirstMessage(text: string, scratchFor?: string): string {
       : "- Work in the folder you were given.",
     "- Platform tools: the `zo-tool` command calls this machine's tools — `zo-tool list`, `zo-tool schema <name>`, `zo-tool call <name> '{json}'`. Use it to publish: create_website / publish_site for Zo Sites, register_user_service for any long-running service (http services get https://<label>-failure.os.failure.fail), list_user_services, host_inventory, bash. Report service URLs exactly as returned.",
     "- You have no sudo and cannot edit Caddy or DNS directly; use zo-tool for hosting. Don't spend turns surveying the machine — everything you need is here.",
+    "- The owner cannot see your commands or their output, only your messages. Before each batch of tool calls write one short line saying what you are about to do and why; after anything that matters (a build, test, deploy, error) post the key 3-10 lines of output in a code block and what you will do next. Never go more than ~5 tool calls without a message.",
   ].join("\n");
   if (!background) return `${env}\n\n# The user's request — do this now\n\n${task}`;
   return `${env}\n\n# The user's request — do this now\n\n${task}\n\n---\n# Host background (condensed)\n\n${condense(background)}`;

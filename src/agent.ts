@@ -528,6 +528,7 @@ export class CapyAgent {
 
       try {
         for await (const frame of client.stream(threadId, signal, cursor ? { after: cursor } : {})) {
+          attempts = 0;
           if (frame.id) {
             cursor = frame.id;
             session.cursor = frame.id;
@@ -551,12 +552,12 @@ export class CapyAgent {
 
       // The connection closed without a terminal frame. Resubscribe from the
       // cursor while there is still work to wait for.
-      if (!tracker.hasActivity && !(await this.isWorking(threadId))) {
-        return { stopReason: "end_turn", failed: false, cancelled: false };
-      }
+      const working = await this.isWorking(threadId);
+      if (!working) return { stopReason: "end_turn", failed: false, cancelled: false };
+      // Still working: keep following. Only a stream that keeps closing with
+      // no frames at all counts against the retry budget.
       attempts += 1;
-      if (attempts > 5) return { stopReason: "end_turn", failed: false, cancelled: false };
-      await sleep(Math.min(8000, 400 * 2 ** attempts));
+      await sleep(Math.min(4000, 300 * 2 ** Math.min(attempts, 4)));
     }
   }
 

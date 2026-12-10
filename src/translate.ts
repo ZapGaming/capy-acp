@@ -182,7 +182,21 @@ export class TurnTracker {
     this.sawActivity = true;
 
     if (frame.source === "tool") {
-      const known = this.toolCalls.get(frame.id);
+      let known = this.toolCalls.get(frame.id);
+      if (!known) {
+        const name = frame.tool ?? "tool";
+        const kind = kindForTool(name);
+        known = { name, kind };
+        this.toolCalls.set(frame.id, known);
+        this.emit({
+          sessionUpdate: "tool_call",
+          toolCallId: frame.id,
+          title: frame.text || name,
+          name,
+          kind,
+          status: "in_progress",
+        });
+      }
       const status: ToolCallStatus = "completed";
       this.emit({
         sessionUpdate: "tool_call_update",
