@@ -121,9 +121,14 @@ export class CapyClient {
     cwd?: string;
     signal?: AbortSignal;
   }): Promise<Thread> {
+    // Without a project the thread starts in a fresh scratch folder, so tell the
+    // agent where the user's real files are.
+    const scratch = Boolean(this.config.deviceId) && !this.config.projectId;
     const body: Record<string, unknown> = {
       requestId: input.requestId,
-      message: input.message,
+      message: scratch
+        ? `[Context: you are running on the user's own computer, in a temporary scratch folder. Their real working directory is ${input.cwd ?? process.cwd()} on this same machine; read and edit files there by absolute path, and treat the scratch folder as disposable.]\n\n${input.message}`
+        : input.message,
     };
     if (input.title) body.title = input.title;
     if (input.model) body.model = input.model;
