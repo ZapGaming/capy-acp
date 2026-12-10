@@ -126,9 +126,7 @@ export class CapyClient {
     const scratch = Boolean(this.config.deviceId) && !this.config.projectId;
     const body: Record<string, unknown> = {
       requestId: input.requestId,
-      message: scratch
-        ? `[Context: you are running on the user's own computer, in a temporary scratch folder. Their real working directory is ${input.cwd ?? process.cwd()} on this same machine; read and edit files there by absolute path, and treat the scratch folder as disposable.]\n\n${input.message}`
-        : input.message,
+      message: composeFirstMessage(input.message, scratch ? (input.cwd ?? process.cwd()) : undefined),
     };
     if (input.title) body.title = input.title;
     if (input.model) body.model = input.model;
@@ -316,4 +314,32 @@ async function backoff(attempt: number, retryAfter?: string | null): Promise<voi
   const hinted = retryAfter ? Number.parseFloat(retryAfter) * 1000 : Number.NaN;
   const delay = Number.isFinite(hinted) ? hinted : Math.min(4000, 250 * 2 ** attempt);
   await new Promise((resolve) => setTimeout(resolve, delay));
+}
+
+/**
+ * Hosts like Zo send their whole system prompt and the user's request as one text block, request last.
+ * Agents skim a 40 KB wall and answer the preamble, so lift the request to the top.
+ */
+export function splitRequest(text: string): { task: string; background: string } {
+  if (text.length < 3000) return { task: text, background: "" };
+  const heads = [...text.matchAll(/^#{1,3} .*$/gm)];
+  const last = heads[heads.length - 1];
+  let cut = -1;
+  if (last && last.index !== undefined) {
+    const after = text.indexOf("\n\n", last.index);
+    cut = after === -1 ? -1 : after + 2;
+  }
+  if (cut === -1 || cut >= text.length) cut = text.lastIndexOf("\n\n") + 2;
+  if (cut <= 1 || cut >= text.length) return { task: text, background: "" };
+  return { task: text.slice(cut).trim(), background: text.slice(0, cut).trim() };
+}
+
+export function composeFirstMessage(text: string, scratchFor?: string): string {
+  const { task, background } = splitRequest(text);
+  const tools = "This machine's own platform tools (publish sites, services, automations, files, web) are available through the `zo-tool` command: `zo-tool list`, `zo-tool schema <name>`, `zo-tool call <name> '{json}'` (e.g. create_website, publish_site, register_user_service).";
+  const where = scratchFor
+    ? `You are running on the user's own computer, in a temporary scratch folder. Their real working directory is ${scratchFor} on this same machine; read and edit files there by absolute path, and treat the scratch folder as disposable. ${tools}`
+    : tools;
+  if (!background) return `[Context: ${where}]\n\n${task}`;
+  return `# The user's request — do this now\n\n${task}\n\n---\n[Context: ${where}]\n\n# Background instructions from the host (for reference; the request above is the task)\n\n${background}`;
 }
