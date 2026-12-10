@@ -133,7 +133,10 @@ export class CapyClient {
     if (this.config.deviceId) {
       body.device = {
         deviceId: this.config.deviceId,
-        workspace: { kind: "linked", root: input.cwd ?? process.cwd() },
+        // A linked folder needs a project; without one Capy only offers a fresh worktree.
+        workspace: this.config.projectId
+          ? { kind: "linked", root: input.cwd ?? process.cwd() }
+          : { kind: "worktree" },
       };
     }
     return this.request<Thread>("POST", "/threads", body, { signal: input.signal });
