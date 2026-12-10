@@ -334,12 +334,37 @@ export function splitRequest(text: string): { task: string; background: string }
   return { task: text.slice(cut).trim(), background: text.slice(0, cut).trim() };
 }
 
+const KEEP = [/^The machine$/i, /^This server$/i, /^Your persona/i];
+const DROP_SUB = [/hacking/i, /Example responses/i, /Tone/i, /Safety/i];
+
+/** Boils a host system prompt down to what a Capy agent can act on: machine facts and persona, minus catalogues of tools it does not have. */
+export function condense(background: string): string {
+  const out: string[] = [];
+  let keep = false;
+  let skipSub = false;
+  for (const block of background.split(/\n(?=#{1,3} )/)) {
+    const m = block.match(/^(#{1,3}) (.*)/);
+    if (!m) continue;
+    const [, hashes, title] = m;
+    if (hashes.length === 1) { keep = KEEP.some((r) => r.test(title)); skipSub = false; }
+    else if (keep) skipSub = DROP_SUB.some((r) => r.test(title));
+    if (keep && !skipSub) out.push(block.trim());
+  }
+  const text = out.join("\n\n").split("\n").filter((l) => !/Your scratch space for this conversation/.test(l)).join("\n");
+  return text.length > 7000 ? text.slice(0, 7000) + "\n…" : text;
+}
+
 export function composeFirstMessage(text: string, scratchFor?: string): string {
   const { task, background } = splitRequest(text);
-  const tools = "This machine's own platform tools (publish sites, services, automations, files, web) are available through the `zo-tool` command: `zo-tool list`, `zo-tool schema <name>`, `zo-tool call <name> '{json}'` (e.g. create_website, publish_site, register_user_service).";
-  const where = scratchFor
-    ? `You are running on the user's own computer, in a temporary scratch folder. Their real working directory is ${scratchFor} on this same machine; read and edit files there by absolute path, and treat the scratch folder as disposable. ${tools}`
-    : tools;
-  if (!background) return `[Context: ${where}]\n\n${task}`;
-  return `# The user's request — do this now\n\n${task}\n\n---\n[Context: ${where}]\n\n# Background instructions from the host (for reference; the request above is the task)\n\n${background}`;
+  const env = [
+    "# Where you are (authoritative — overrides anything below)",
+    "- You are a Capy agent running on a self-hosted Zo Computer (https://os.failure.fail), a Debian VPS, as user `capy`. Not the Zo agent: you do NOT have Zo's own tools (remember, render_widget, update_todos, delegate_tasks…) — ignore references to them below.",
+    scratchFor
+      ? `- Your shell starts in a throwaway scratch worktree. The owner's real files are in ${scratchFor} (read/write, you have access). Put anything the owner should keep there, in the folder structure that already exists (Projects/<name>), never in the scratch worktree.`
+      : "- Work in the folder you were given.",
+    "- Platform tools: the `zo-tool` command calls this machine's tools — `zo-tool list`, `zo-tool schema <name>`, `zo-tool call <name> '{json}'`. Use it to publish: create_website / publish_site for Zo Sites, register_user_service for any long-running service (http services get https://<label>-failure.os.failure.fail), list_user_services, host_inventory, bash. Report service URLs exactly as returned.",
+    "- You have no sudo and cannot edit Caddy or DNS directly; use zo-tool for hosting. Don't spend turns surveying the machine — everything you need is here.",
+  ].join("\n");
+  if (!background) return `${env}\n\n# The user's request — do this now\n\n${task}`;
+  return `${env}\n\n# The user's request — do this now\n\n${task}\n\n---\n# Host background (condensed)\n\n${condense(background)}`;
 }
