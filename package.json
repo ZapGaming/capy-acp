@@ -25,7 +25,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "node --import tsx --test test/*.test.ts",
+    "test": "node --import tsx --test test/translate.test.ts test/e2e.test.ts test/schema.test.ts",
     "start": "node dist/main.js",
     "prepare": "npm run build"
   },
